@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+set -euo pipefail
+#!/bin/bash
+
+# the number of AWS servers to remove
+N=64
+
+# the number of nodes on each server
+node=1
+
+# public IPs --- This is the public IPs of AWS servers
+pubIPsVar=(
+[0]='54.179.218.100'
+[1]='18.139.84.231'
+[2]='18.140.3.96'
+[3]='18.136.104.20'
+[4]='13.250.99.234'
+[5]='3.0.78.4'
+[6]='18.136.100.36'
+[7]='18.136.198.195'
+[8]='54.254.74.232'
+[9]='3.0.58.169'
+[10]='3.0.100.60'
+[11]='13.229.84.222'
+[12]='18.136.205.238'
+[13]='3.0.177.166'
+[14]='13.213.35.7'
+[15]='13.213.74.120'
+[16]='52.221.180.222'
+[17]='47.129.48.254'
+[18]='3.1.202.22'
+[19]='18.141.142.203'
+[20]='47.128.250.246'
+[21]='13.213.55.163'
+[22]='13.215.248.62'
+[23]='47.129.54.83'
+[24]='3.0.176.31'
+[25]='18.141.175.22'
+[26]='13.229.72.25'
+[27]='18.141.196.110'
+[28]='52.77.254.223'
+[29]='54.169.148.53'
+[30]='54.183.86.182'
+[31]='54.177.6.30'
+[32]='54.183.74.75'
+[33]='54.241.70.99'
+[34]='52.53.191.235'
+[35]='54.176.117.72'
+[36]='13.57.11.147'
+[37]='54.67.120.174'
+[38]='13.57.186.123'
+[39]='54.177.85.171'
+[40]='54.176.95.66'
+[41]='54.241.127.191'
+[42]='13.56.254.192'
+[43]='54.241.44.143'
+[44]='54.193.154.78'
+[45]='52.53.252.95'
+[46]='54.176.44.225'
+[47]='54.67.65.114'
+[48]='54.183.203.32'
+[49]='54.219.128.158'
+[50]='13.57.195.76'
+[51]='54.153.86.179'
+[52]='52.53.246.174'
+[53]='52.53.200.243'
+[54]='52.53.220.166'
+[55]='52.53.238.55'
+[56]='54.176.196.21'
+[57]='54.183.131.246'
+[58]='52.53.227.84'
+[59]='18.144.59.95'
+[60]='54.193.40.118'
+[61]='13.57.187.163'
+[62]='52.53.238.118'
+[63]='13.125.28.29'
+[64]='15.165.232.109'
+[65]='43.201.153.122'
+[66]='3.38.176.202'
+[67]='3.38.198.103'
+[68]='43.203.102.118'
+[69]='16.184.16.38'
+[70]='3.38.195.186'
+[71]='16.184.34.164'
+[72]='43.203.132.36'
+[73]='16.184.17.173'
+[74]='15.164.180.228'
+[75]='13.125.212.200'
+[76]='3.38.195.27'
+[77]='15.165.231.50'
+[78]='15.165.5.111'
+[79]='16.184.19.152'
+[80]='3.34.128.18'
+[81]='43.202.114.46'
+[82]='16.184.24.111'
+[83]='3.38.177.160'
+[84]='15.165.70.255'
+[85]='43.203.177.195'
+[86]='3.34.28.199'
+[87]='43.203.142.144'
+[88]='16.184.47.225'
+[89]='3.34.128.44'
+[90]='13.125.212.28'
+[91]='43.203.216.243'
+[92]='43.203.131.37'
+[93]='43.203.143.89'
+[94]='16.184.46.223'
+[95]='3.38.148.242'
+[96]='3.38.177.209'
+[97]='43.203.112.28'
+[98]='51.44.185.157'
+[99]='15.237.106.44'
+[100]='35.181.8.26'
+[101]='13.38.39.48'
+[102]='13.38.49.164'
+[103]='51.44.42.179'
+[104]='15.188.207.240'
+[105]='52.47.108.140'
+[106]='13.38.110.83'
+[107]='35.180.137.201'
+[108]='15.237.114.203'
+[109]='35.180.85.121'
+[110]='13.38.99.83'
+[111]='51.44.41.173'
+[112]='13.37.236.37'
+[113]='51.44.176.173'
+[114]='15.237.132.208'
+[115]='13.38.28.65'
+[116]='15.237.109.82'
+[117]='15.237.45.174'
+[118]='15.236.55.155'
+[119]='13.36.235.166'
+[120]='51.44.172.46'
+[121]='13.38.5.141'
+[122]='13.38.50.133'
+[123]='15.237.106.69'
+[124]='13.38.116.202'
+[125]='13.38.31.80'
+[126]='51.44.184.115'
+[127]='35.180.27.100'
+[128]='51.44.250.15'
+[129]='13.38.99.215'
+)
+
+# SSH 密钥
+PEM="/Users/xinxinxing/Library/Mobile Documents/com~apple~CloudDocs/code/AWS_configure/GoSSamer.pem"
+# 远程项目路径（docker-compose.yml 所在目录）
+REMOTE_APP_DIR="/home/ec2-user/lightweight-adpss"
+# 容器内项目路径（需与 docker-compose.yml 的挂载一致）
+CONTAINER_WORKDIR="/usr/src/adkg"
+SERVICE="adkg"
+# ========= 配置结束 =========
+
+
+# ========= 参数 =========
+# 参数：<module.py> <num_nodes> <batch_size> <acss_type> <fault_flag> [node_group]
+# 例： scripts/acss/GoSSamer_acss-tutorial.py 4 4 GoSSamer-ACSS 0
+if [ $# -lt 5 ]; then
+  echo "usage: $0 <module> <num_nodes> <batch_size> <acss_type> <fault_flag> [node_group]"
+  echo "example: $0 scripts/acss/GoSSamer_acss-tutorial.py 4 4 GoSSamer-ACSS 0"
+  exit 1
+fi
+
+FILE_PATH="$1"
+NUM_NODES="$2"
+BATCH_SIZE="$3"
+ACSS_TYPE="$4"
+FAULT_FLAG="$5"
+
+CMD="python3 ${FILE_PATH}"
+LOG_DIR_NAME="${ACSS_TYPE}-${NUM_NODES}-${BATCH_SIZE}-${FAULT_FLAG}"
+echo ">>> Command to be executed (in container): ${CMD}"
+
+# 对齐启动时间（加 60 秒，必须为整数）
+start_time=$(date -u +%s)
+start_time=$((start_time + 30))
+
+# 保存并行 SSH 的 PID
+pids=()
+
+i=0
+while [ $i -le $((2*N+1)) ]; do
+  host="${pubIPsVar[i]}"
+  id="$i"  # 用第 i 台的索引作为 ID
+  echo ">>> Dispatch to $host (id=$id)"
+
+  ssh -o "StrictHostKeyChecking no" -i "$PEM" ec2-user@"$host" bash -s -- <<EOF &
+set -euo pipefail
+cd "$REMOTE_APP_DIR"
+
+sudo mkdir -p "$REMOTE_APP_DIR/logs/$LOG_DIR_NAME"
+
+
+docker rm -f adkg-job >/dev/null 2>&1 || true
+
+docker compose run -p 9233:9233 -d --name adkg-job --entrypoint bash adkg -lc '
+      set -e
+      cd /usr/src/adkg
+      mkdir -p logs/${LOG_DIR_NAME}
+      exec /opt/venv/bin/python3 ${FILE_PATH} \
+        -b ${BATCH_SIZE} -fault ${FAULT_FLAG} -d -f conf/dpss_${NUM_NODES}/local.${id}.json -time ${start_time} \
+        >> logs/${LOG_DIR_NAME}/node-1715-${id}.log 2>&1
+    '
+
+# 等待该容器自然结束，并把退出码传回本地
+code=\$(docker wait adkg-job)
+echo "[$host] adkg-job finished with code \$code"
+exit "\$code"
+EOF
+
+  pids+=($!)
+  i=$((i+1))
+done
+
+# 并行等待所有主机的任务完成
+fail=0
+for pid in "${pids[@]}"; do
+  if ! wait "$pid"; then
+    fail=1
+  fi
+done
+
+if [ $fail -ne 0 ]; then
+  echo "One or more jobs failed. Check logs under $REMOTE_APP_DIR/logs/$LOG_DIR_NAME/ or inside container at $CONTAINER_WORKDIR/logs/$LOG_DIR_NAME/"
+  exit 1
+fi
+
+echo "All tasks finished. Tail logs under $REMOTE_APP_DIR/logs/$LOG_DIR_NAME/ or inside container at $CONTAINER_WORKDIR/logs/$LOG_DIR_NAME/"
+
+# docker compose run --rm adkg bash -lc "nohup python3 scripts/acss/GoSSamer_acss-tutorial.py -b 4 -fault 0 -d -f conf/acss_4/local.2.json -time 0 >> logs/GoSSamer-ACSS-4-4-0/logs-2.log 2>&1 &"
+# docker cp adkg-job:/usr/src/adkg/logs/GoSSamer-ACSS-4-4-0/node-1-2.log .
+#exec /opt/venv/bin/python

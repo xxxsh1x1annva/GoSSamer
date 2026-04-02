@@ -1,0 +1,65 @@
+#!/bin/bash
+
+
+
+# the number of AWS servers to remove
+N=16
+
+# the number of nodes on each server
+node=1
+
+# public IPs --- This is the public IPs of AWS servers
+pubIPsVar=(
+[0]='54.151.208.73'
+[1]='54.254.232.159'
+[2]='54.169.15.25'
+[3]='13.229.69.113'
+[4]='13.56.77.156'
+[5]='54.215.245.250'
+[6]='54.67.46.155'
+[7]='54.241.103.79'
+[8]='43.203.175.154'
+[9]='43.203.143.153'
+[10]='54.116.33.30'
+[11]='15.164.239.31'
+[12]='35.180.188.142'
+[13]='51.44.244.103'
+[14]='35.180.67.17'
+[15]='35.180.207.161'
+)
+
+KEY="/Users/xinxinxing/Library/Mobile Documents/com~apple~CloudDocs/code/AWS_configure/GoSSamer.pem"
+LOCAL_DIR="/Users/xinxinxing/Library/Mobile Documents/com~apple~CloudDocs/code/GoSSamer/lightweight-adpss/conf/acss_${N}"
+REMOTE_BASE="/home/ec2-user/lightweight-adpss/conf"
+
+# 上传配置文件到所有AWS服务器
+i=0
+while [ $i -le $(( N-1 )) ]; do
+  (
+    echo "[➤] 开始上传到服务器 ${pubIPsVar[i]}"
+
+    # 确保远端目录存在，并删除目标子目录
+    ssh -o "StrictHostKeyChecking=no" -i "$KEY" ec2-user@"${pubIPsVar[i]}" '
+      set -e
+      base="'"$REMOTE_BASE"'"
+      mkdir -p "$base"
+      target="$base/acss_'"${N}"'"
+      if [ -d "$target" ]; then
+        rm -rf "$target" && echo "Deleted $target"
+      else
+        echo "Skip: not found $target"
+      fi
+    '
+
+    # 递归上传目录到远端
+    scp -q -r -o "StrictHostKeyChecking=no" -i "$KEY" \
+      "$LOCAL_DIR" \
+      ec2-user@"${pubIPsVar[i]}":"$REMOTE_BASE/"
+
+    echo "[✓] 完成服务器 ${pubIPsVar[i]}"
+  ) &
+  i=$(( i+1 ))
+done
+
+wait
+echo "所有文件同步完成"

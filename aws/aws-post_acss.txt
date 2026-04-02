@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# 从多台远程主机的容器里用 docker cp 拷日志到本地主机
+set -euo pipefail
+
+
+
+# the number of AWS servers to remove
+N=16
+
+# the number of nodes on each server
+node=1
+
+# public IPs --- This is the public IPs of AWS servers
+pubIPsVar=(
+[0]='54.151.208.73'
+[1]='54.254.232.159'
+[2]='54.169.15.25'
+[3]='13.229.69.113'
+[4]='13.56.77.156'
+[5]='54.215.245.250'
+[6]='54.67.46.155'
+[7]='54.241.103.79'
+[8]='43.203.175.154'
+[9]='43.203.143.153'
+[10]='54.116.33.30'
+[11]='15.164.239.31'
+[12]='35.180.188.142'
+[13]='51.44.244.103'
+[14]='35.180.67.17'
+[15]='35.180.207.161'
+)
+
+
+PEM="/Users/xinxinxing/Library/Mobile Documents/com~apple~CloudDocs/code/AWS_configure/GoSSamer.pem"
+CONTAINER_NAME="adkg-job"          # 容器名（如仅一个容器就用固定名；如每机一个容器可改成 adkg-job-$i）
+REMOTE_TMP_DIR="/tmp/adkg-logs"
+
+# ========= 参数 =========
+# 参数：<num_nodes> <batch_size> <acss_type> <fault_flag> [node_group]
+# 例：  4 4 GoSSamer-ACSS 0
+if [ $# -lt 4 ]; then
+  echo "usage: $0 <num_nodes> <batch_size> <acss_type> <fault_flag> [node_group]"
+  echo "example: $0 4 4 GoSSamer-ACSS 0"
+  exit 1
+fi
+
+NUM_NODES="$1"
+BATCH_SIZE="$2"
+ACSS_TYPE="$3"
+FAULT_FLAG="$4"
+
+# 最终日志目录名（容器内）
+LOG_DIR_NAME="${ACSS_TYPE}-${NUM_NODES}-${BATCH_SIZE}-${FAULT_FLAG}"
+
+# 本地输出目录
+LOCAL_OUT_DIR="./collected-logs/${LOG_DIR_NAME}"
+mkdir -p "$LOCAL_OUT_DIR"
+
+# ========= 主循环 =========
+for ((i=0; i<N; i++)); do
+  host="${pubIPsVar[$i]}"
+  rfile="${REMOTE_TMP_DIR}/node-${i}.log"
+  lfile="${LOCAL_OUT_DIR}/node-${i}.log"
+
+  echo ">>> $host: copying ${CONTAINER_NAME}:/usr/src/adkg/logs/${LOG_DIR_NAME}/node-1715-${i}.log"
+
+  # 关键修复：用 "bash -lc '...'" 的方式，确保 -c 参数被正确当作一个字符串传入
+  if ssh -o StrictHostKeyChecking=no -o ConnectTimeout=8 -i "$PEM" ec2-user@"$host" \
+    "bash -lc 'set -e; mkdir -p \"$REMOTE_TMP_DIR\"; docker cp \"$CONTAINER_NAME:/usr/src/adkg/logs/$LOG_DIR_NAME/node-1715-$i.log\" \"$rfile\"; test -s \"$rfile\"'"; then
+    # scp 回本地
+    scp -o StrictHostKeyChecking=no -i "$PEM" ec2-user@"$host":"$rfile" "$lfile"
+    # 清理远端临时文件（忽略错误）
+    ssh -o StrictHostKeyChecking=no -i "$PEM" ec2-user@"$host" "rm -f '$rfile'" || true
+    echo "saved to $lfile"
+  else
+    echo "WARN: failed to copy from $CONTAINER_NAME on $host (container/file may not exist)"
+  fi
+done
+
+echo "All done. Local dir: $LOCAL_OUT_DIR"
